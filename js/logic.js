@@ -304,9 +304,16 @@ window.SmartLogic = (function () {
       .filter((l) => l.staff_id === d.staff_id && l.scan_date === d.work_date)
       .sort((a, b) => (a.scan_datetime === b.scan_datetime ? a.id - b.id : a.scan_datetime.localeCompare(b.scan_datetime)));
 
-    const timeline = logs.length
-      ? logs.map((l, idx) => `${idx + 1}. ${l.scan_type} ${formatDisplayTime(l.scan_time)}`).join(' | ')
-      : `${d.first_in ? '1. IN ' + formatDisplayTime(d.first_in) : ''}${d.last_out ? ' | 2. OUT ' + formatDisplayTime(d.last_out) : ''}`;
+    const timelineArr = logs.length
+      ? logs.map((l, idx) => ({ seq: idx + 1, type: l.scan_type, time: l.scan_time }))
+      : [
+          ...(d.first_in ? [{ seq: 1, type: 'IN', time: d.first_in }] : []),
+          ...(d.last_out ? [{ seq: 2, type: 'OUT', time: d.last_out }] : []),
+        ];
+
+    const timeline = timelineArr
+      .map((t) => `${t.seq}. ${t.type} ${formatDisplayTime(t.time)}`)
+      .join('\n');
 
     const diffs = buildInOutDiffStatus(
       realIn,
@@ -326,6 +333,7 @@ window.SmartLogic = (function () {
       real_out: realOut,
       current_out: d.last_out || (d.currently_in ? 'Working...' : '-'),
       all_scans: timeline,
+      scan_timeline: timelineArr,
       scan_count: logs.length || d.scan_count || 1,
       worked: formatMins(d.total_work_minutes),
       in_status_text: diffs.inStatus,
@@ -387,7 +395,7 @@ window.SmartLogic = (function () {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: [270, 420] });
     doc.setFillColor(255, 255, 255);
     doc.rect(0, 0, 270, 420, 'F');
-    doc.setFillColor(29, 78, 216);
+    doc.setFillColor(5, 150, 105);
     doc.rect(0, 0, 270, 72, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
@@ -401,7 +409,7 @@ window.SmartLogic = (function () {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
     doc.text(staff.full_name, 135, 108, { align: 'center' });
-    doc.setTextColor(29, 78, 216);
+    doc.setTextColor(4, 120, 87);
     doc.setFontSize(11);
     doc.text(`ID: ${staff.emp_id}  |  ${staff.designation}`, 135, 128, { align: 'center' });
     doc.setTextColor(71, 85, 105);
@@ -439,7 +447,7 @@ window.SmartLogic = (function () {
 
       doc.setFillColor(255, 255, 255);
       doc.roundedRect(x, y, cardW, cardH, 8, 8, 'FD');
-      doc.setFillColor(29, 78, 216);
+      doc.setFillColor(5, 150, 105);
       doc.rect(x, y, cardW, 28, 'F');
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
@@ -454,7 +462,7 @@ window.SmartLogic = (function () {
       doc.setFontSize(11);
       doc.text(st.full_name, x + 132, y + 58, { maxWidth: 98 });
 
-      doc.setTextColor(29, 78, 216);
+      doc.setTextColor(4, 120, 87);
       doc.setFontSize(10.5);
       doc.text(`ID: ${st.emp_id}`, x + 132, y + 84);
 
@@ -502,7 +510,7 @@ window.SmartLogic = (function () {
     const shop = window.SmartStorage.getState().settings.supermarket_name || 'SmartMart Supermarket';
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-    doc.setFillColor(29, 78, 216);
+    doc.setFillColor(5, 150, 105);
     doc.rect(32, 24, doc.internal.pageSize.getWidth() - 64, 40, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
@@ -527,7 +535,7 @@ window.SmartLogic = (function () {
       head: headers,
       body: body.length ? body : [['No records in selected date range']],
       styles: { fontSize: 7.8, cellPadding: 4 },
-      headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+      headStyles: { fillColor: [4, 120, 87], textColor: 255 },
       margin: { left: 32, right: 32 },
     });
     doc.save(`staff_attendance_${startDate}_to_${endDate}.pdf`);

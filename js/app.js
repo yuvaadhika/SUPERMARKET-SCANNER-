@@ -65,7 +65,7 @@
       `
       <div style="display:flex; flex-direction:column; gap:12px; font-size:0.9rem; color:#334155;">
         <p>Your staff attendance &amp; 3-month backup data is stored permanently inside this browser/app offline.</p>
-        <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:12px; border-radius:10px;">
+        <div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:12px; border-radius:10px;">
           <strong>Install as Real App Icon:</strong>
           <ul style="margin:6px 0 0 18px; line-height:1.6;">
             ${
@@ -131,9 +131,19 @@
   updateClock();
   setInterval(updateClock, 1000);
 
+  function renderScanLines(timeline) {
+    if (!timeline || !timeline.length) return '<small style="color:#64748b;">-</small>';
+    return `<div class="scan-line-list">${timeline
+      .map(
+        (t) =>
+          `<div class="scan-line-item"><span class="scan-seq-tag ${t.type === 'IN' ? 'in' : 'out'}">${t.seq}. ${esc(t.type)}</span><span>${esc(Logic.formatDisplayTime(t.time))}</span></div>`
+      )
+      .join('')}</div>`;
+  }
+
   function renderStatusBadges(r) {
     const inBadge = `<span class="badge ${r.is_late ? 'badge-amber' : 'badge-green'}">${esc(r.in_status_text)}</span>`;
-    let outCls = 'badge-blue';
+    let outCls = 'badge-teal';
     if (r.out_status_text.includes('EARLY')) outCls = 'badge-amber';
     else if (r.out_status_text.includes('ON TIME')) outCls = 'badge-green';
     const outBadge = `<span class="badge ${outCls}">${esc(r.out_status_text)}</span>`;
@@ -150,7 +160,7 @@
     tbody.innerHTML = rows
       .map((r) => {
         const curOut = r.current_out === 'Working...' || r.current_out === '-'
-          ? `<span class="badge badge-blue">${esc(r.current_out)}</span>`
+          ? `<span class="badge badge-teal">${esc(r.current_out)}</span>`
           : `<strong>${esc(Logic.formatDisplayTime(r.current_out))}</strong>`;
         return `
           <tr>
@@ -160,7 +170,7 @@
             <td><strong>${esc(Logic.formatDisplayTime(r.current_in))}</strong></td>
             <td>${esc(Logic.formatDisplayTime(r.real_out))}</td>
             <td>${curOut}</td>
-            <td><small style="color:#334155;">${esc(r.all_scans)}</small></td>
+            <td>${renderScanLines(r.scan_timeline)}</td>
             <td>${renderStatusBadges(r)}</td>
           </tr>
         `;
@@ -189,9 +199,6 @@
       const isLate = res.in_status_text && res.in_status_text.includes('LATE');
       const st = res.staff;
       const curOutDisp = res.current_out_time ? Logic.formatDisplayTime(res.current_out_time) : 'Working Now';
-      const timelineStr = (res.scan_timeline || [])
-        .map((t) => `${t.seq}. ${t.type} ${Logic.formatDisplayTime(t.time)}`)
-        .join('  →  ');
 
       scanResultBox.className = `scan-result-card ${isLate ? 'late' : 'ok'}`;
       scanResultBox.innerHTML = `
@@ -204,9 +211,9 @@
             </div>
           </div>
           <div class="btn-row">
-            <span class="badge ${res.scan_type === 'IN' ? 'badge-green' : 'badge-blue'}" style="font-size:0.86rem; padding:6px 12px;">SCAN #${res.scan_number}: ${esc(res.scan_type)}</span>
+            <span class="badge ${res.scan_type === 'IN' ? 'badge-green' : 'badge-teal'}" style="font-size:0.86rem; padding:6px 12px;">SCAN #${res.scan_number}: ${esc(res.scan_type)}</span>
             <span class="badge ${isLate ? 'badge-amber' : 'badge-green'}">${esc(res.in_status_text)}</span>
-            <span class="badge ${res.out_status_text.includes('EARLY') ? 'badge-amber' : 'badge-blue'}">${esc(res.out_status_text)}</span>
+            <span class="badge ${res.out_status_text.includes('EARLY') ? 'badge-amber' : 'badge-teal'}">${esc(res.out_status_text)}</span>
           </div>
         </div>
         <div class="time-grid">
@@ -227,8 +234,9 @@
             <strong>${esc(curOutDisp)}</strong>
           </div>
         </div>
-        <div style="margin-top:10px; background:#fff; padding:8px 12px; border-radius:8px; font-size:0.82rem; color:#334155;">
-          <strong>Today's All Scan Times:</strong> ${esc(timelineStr)}
+        <div class="scan-card-lines">
+          <div class="scan-card-lines-title">Today's Scan Sequence (1 by 1)</div>
+          ${renderScanLines(res.scan_timeline)}
         </div>
       `;
       scanResultBox.classList.remove('hidden');
@@ -490,7 +498,7 @@
                 <td><strong>${esc(Logic.formatDisplayTime(r.current_in))}</strong></td>
                 <td>${esc(Logic.formatDisplayTime(r.real_out))}</td>
                 <td><strong>${curOut}</strong></td>
-                <td><small>${esc(r.all_scans)}</small></td>
+                <td>${renderScanLines(r.scan_timeline)}</td>
                 <td>${esc(r.worked)}</td>
                 <td>${renderStatusBadges(r)}</td>
               </tr>
@@ -673,7 +681,7 @@
         <div class="id-card-top"><h4>${esc(shopName)}</h4><p style="font-size:0.72rem;">STAFF QR ATTENDANCE CARD</p></div>
         <div class="id-card-body">
           <div style="font-weight:800; font-size:1.1rem;">${esc(staff.full_name)}</div>
-          <div style="color:#1d4ed8; font-weight:700; font-size:0.86rem;">ID: ${esc(staff.emp_id)} · ${esc(staff.designation)}</div>
+          <div style="color:#047857; font-weight:700; font-size:0.86rem;">ID: ${esc(staff.emp_id)} · ${esc(staff.designation)}</div>
           <div style="font-size:0.78rem; color:#475569; margin-top:4px;">Work Time: ${esc(Logic.formatDisplayTime(staff.duty_start))} - ${esc(Logic.formatDisplayTime(staff.duty_end))}</div>
           <div class="id-card-qr"><img src="${qrUrl}" alt="QR ${esc(staff.emp_id)}" /></div>
           <div style="font-size:0.72rem; color:#64748b;">Scan at counter for IN / OUT</div>
@@ -712,7 +720,7 @@
     const s = state.settings;
     const bakRows = (state.auto_backups || [])
       .slice(0, 30)
-      .map((b) => `<tr><td>${esc(b.created_at)}</td><td><span class="badge badge-blue">${esc(b.backup_type)}</span></td><td>${b.staff_count} staff / ${b.log_count} scans</td><td><button class="btn btn-outline btn-sm" data-snap="${b.id}">Download</button></td></tr>`)
+      .map((b) => `<tr><td>${esc(b.created_at)}</td><td><span class="badge badge-green">${esc(b.backup_type)}</span></td><td>${b.staff_count} staff / ${b.log_count} scans</td><td><button class="btn btn-outline btn-sm" data-snap="${b.id}">Download</button></td></tr>`)
       .join('');
 
     document.getElementById('ownerTabContent').innerHTML = `
