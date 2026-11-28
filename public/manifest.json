@@ -1,0 +1,27 @@
+{
+  "name": "SmartMart Staff Attendance & Payroll",
+  "short_name": "SmartMart HR",
+  "description": "Real-time supermarket QR attendance, late detection, and payroll management app",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eff6ff",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "QR Attendance Scanner",
+      "short_name": "QR Scanner",
+      "url": "/scanner",
+      "description": "Open counter QR attendance scanner"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Print Staff QR ID Cards</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body { background: #f1f5f9; padding: 20px; }
+    .print-toolbar {
+      max-width: 960px;
+      margin: 0 auto 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      padding: 14px 18px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    }
+    .cards-grid {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 20px;
+      justify-items: center;
+    }
+    .id-card-preview { break-inside: avoid; page-break-inside: avoid; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .print-toolbar { display: none; }
+      .cards-grid { gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-toolbar no-print">
+    <div>
+      <strong style="color:#1e3a8a;">Staff QR ID Card Print Sheet</strong>
+      <div style="font-size:0.82rem; color:#64748b;">QR codes encode only the Employee ID for daily IN/OUT scanning.</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Print ID Cards</button>
+      <a href="/" class="btn btn-outline">← Back to App</a>
+    </div>
+  </div>
+
+  <div id="cardsGrid" class="cards-grid">Loading ID cards...</div>
+
+  <script>
+    (async function () {
+      const params = new URLSearchParams(location.search);
+      const id = params.get('id');
+      const authRes = await fetch('/api/auth/status');
+      const auth = await authRes.json();
+      if (!auth.authenticated) {
+        document.getElementById('cardsGrid').innerHTML = '<p>Please sign in as Owner first.</p>';
+        return;
+      }
+      const staffRes = await fetch('/api/staff');
+      const data = await staffRes.json();
+      const list = id ? data.staff.filter((s) => String(s.id) === String(id)) : data.staff;
+
+      const grid = document.getElementById('cardsGrid');
+      if (!list.length) {
+        grid.innerHTML = '<p>No staff found.</p>';
+        return;
+      }
+
+      grid.innerHTML = list.map((s) => {
+        const initials = s.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+        const photoHtml = s.photo_path
+          ? `<img class="id-card-photo" src="${s.photo_path}" alt="${s.full_name}" />`
+          : `<div class="id-card-photo">${initials || 'SM'}</div>`;
+        return `
+          <div class="id-card-preview">
+            <div class="id-card-top">
+              <h4>${auth.supermarket_name || 'SmartMart Supermarket'}</h4>
+              <p>STAFF IDENTITY &amp; ATTENDANCE CARD</p>
+            </div>
+            <div class="id-card-body">
+              ${photoHtml}
+              <div style="font-weight:800; font-size:1.08rem; color:#0f172a;">${s.full_name}</div>
+              <div style="color:#1d4ed8; font-weight:700; font-size:0.86rem;">${s.designation}</div>
+              <div style="margin:6px auto; display:inline-block; background:#eff6ff; color:#1e40af; font-weight:800; padding:3px 12px; border-radius:999px; font-size:0.85rem;">ID: ${s.emp_id}</div>
+              <div style="font-size:0.76rem; color:#475569;">Duty: ${s.duty_start} - ${s.duty_end}</div>
+              <img class="id-card-qr" src="/api/staff/${s.id}/qr.png" alt="QR ${s.emp_id}" />
+              <div style="font-size:0.7rem; color:#64748b;">Scan at counter for IN / OUT attendance</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    })();
+  </script>
+</body>
+</html>
