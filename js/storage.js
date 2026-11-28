@@ -78,7 +78,7 @@ window.SmartStorage = (function () {
       settings: {
         supermarket_name: 'SmartMart Supermarket',
         grace_period_minutes: 10,
-        min_scan_interval_seconds: 60,
+        min_scan_interval_seconds: 0,
         backup_retention_days: 100,
       },
       staff: defaultStaff3(),
@@ -160,6 +160,9 @@ window.SmartStorage = (function () {
         daily_attendance: Array.isArray(loaded.daily_attendance) ? loaded.daily_attendance : [],
         auto_backups: Array.isArray(loaded.auto_backups) ? loaded.auto_backups : [],
       };
+      if (state.settings.min_scan_interval_seconds === 60) {
+        state.settings.min_scan_interval_seconds = 0;
+      }
     } else {
       state = base;
     }

@@ -743,8 +743,10 @@
     document.getElementById('setForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       s.supermarket_name = document.getElementById('setShop').value.trim() || 'SmartMart Supermarket';
-      s.grace_period_minutes = Number(document.getElementById('setGrace').value || 10);
-      s.min_scan_interval_seconds = Number(document.getElementById('setInt').value || 60);
+      const gVal = document.getElementById('setGrace').value;
+      const iVal = document.getElementById('setInt').value;
+      s.grace_period_minutes = gVal === '' ? 10 : Math.max(0, Number(gVal));
+      s.min_scan_interval_seconds = iVal === '' ? 0 : Math.max(0, Number(iVal));
       await Storage.persist();
       document.getElementById('shopTitle').textContent = s.supermarket_name;
       showToast('Settings saved!');

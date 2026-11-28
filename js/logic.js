@@ -129,14 +129,25 @@ window.SmartLogic = (function () {
     const scanDate = getLocalDate(nowDate);
     const scanTime = getLocalTime(nowDate);
     const scanDatetime = `${scanDate} ${scanTime}`;
-    const minInterval = Math.max(0, Number(state.settings.min_scan_interval_seconds ?? 60));
+    const minInterval = Math.max(0, Number(state.settings.min_scan_interval_seconds ?? 0));
 
     const staffLogs = state.attendance_logs
       .filter((l) => l.staff_id === staff.id)
       .sort((a, b) => (a.scan_datetime === b.scan_datetime ? b.id - a.id : b.scan_datetime.localeCompare(a.scan_datetime)));
 
-    if (staffLogs.length > 0 && minInterval > 0) {
-      const last = staffLogs[0];
+    const todayLogs = staffLogs.filter((l) => l.scan_date === scanDate);
+
+    // Strictly 2 scans per day: 1st = IN, 2nd = OUT, 3rd+ = Next Day only
+    if (todayLogs.length >= 2) {
+      return {
+        ok: false,
+        daily_limit: true,
+        message: `${staff.full_name} (${staff.emp_id}) already completed IN & OUT today. Next scan allowed tomorrow (Next Day)!`,
+      };
+    }
+
+    if (todayLogs.length > 0 && minInterval > 0) {
+      const last = todayLogs[0];
       const elapsed = diffSeconds(last.scan_datetime, scanDatetime);
       if (elapsed >= 0 && elapsed < minInterval) {
         const waitSec = Math.ceil(minInterval - elapsed);
@@ -149,23 +160,17 @@ window.SmartLogic = (function () {
       }
     }
 
-    const todayLogs = staffLogs.filter((l) => l.scan_date === scanDate);
-    const lastToday = todayLogs[0] || null;
-    const nextType = !lastToday || lastToday.scan_type === 'OUT' ? 'IN' : 'OUT';
+    const nextType = todayLogs.length === 0 ? 'IN' : 'OUT';
     const graceMins = Number(state.settings.grace_period_minutes ?? 10);
 
     let status = 'ON TIME';
     let lateMinutes = 0;
 
     if (nextType === 'IN') {
-      if (!lastToday) {
-        const diff = timeStrToMinutes(scanTime) - timeStrToMinutes(staff.duty_start);
-        if (diff > graceMins) {
-          status = 'LATE';
-          lateMinutes = Math.max(1, Math.round(diff));
-        }
-      } else {
-        status = 'RE-ENTRY';
+      const diff = timeStrToMinutes(scanTime) - timeStrToMinutes(staff.duty_start);
+      if (diff > graceMins) {
+        status = 'LATE';
+        lateMinutes = Math.max(1, Math.round(diff));
       }
     } else {
       status = 'CHECKED OUT';
