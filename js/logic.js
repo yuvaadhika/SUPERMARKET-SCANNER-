@@ -319,6 +319,61 @@ window.SmartLogic = (function () {
     doc.save(`ID_Card_${staff.emp_id}.pdf`);
   }
 
+  function downloadAllIdCardsPdf(staffList, shopName) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const cardW = 240;
+    const cardH = 180;
+    const gapX = 28;
+    const gapY = 16;
+    const startX = (pageW - (cardW * 2 + gapX)) / 2;
+    const startY = 24;
+
+    staffList.forEach((st, idx) => {
+      const slot = idx % 8;
+      if (idx > 0 && slot === 0) doc.addPage();
+      const col = slot % 2;
+      const row = Math.floor(slot / 2);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(x, y, cardW, cardH, 8, 8, 'FD');
+      doc.setFillColor(29, 78, 216);
+      doc.rect(x, y, cardW, 28, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.text(String(shopName || 'SmartMart Supermarket').toUpperCase(), x + cardW / 2, y + 18, { align: 'center' });
+
+      const qrUrl = makeQrDataUrl(st.emp_id, 220);
+      doc.addImage(qrUrl, 'PNG', x + 12, y + 40, 110, 110);
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text(st.full_name, x + 132, y + 58, { maxWidth: 98 });
+
+      doc.setTextColor(29, 78, 216);
+      doc.setFontSize(10.5);
+      doc.text(`ID: ${st.emp_id}`, x + 132, y + 84);
+
+      doc.setTextColor(71, 85, 105);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(st.designation, x + 132, y + 102, { maxWidth: 98 });
+      doc.text(`IN: ${formatDisplayTime(st.duty_start)}`, x + 132, y + 124);
+      doc.text(`OUT: ${formatDisplayTime(st.duty_end)}`, x + 132, y + 138);
+
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Scan QR for IN / OUT Attendance', x + cardW / 2, y + 168, { align: 'center' });
+    });
+
+    doc.save(`All_Staff_QR_Cards_${getLocalDate()}.pdf`);
+  }
+
   function exportHistoryExcel(rows, startDate, endDate) {
     const shop = window.SmartStorage.getState().settings.supermarket_name || 'SmartMart Supermarket';
     const headers = ['Date', 'Staff ID', 'Staff Name', 'Real Work Time (IN)', 'Current IN Time', 'Real Out Time', 'Current OUT Time', 'Worked', 'Status'];
@@ -389,6 +444,7 @@ window.SmartLogic = (function () {
     getHistoryRows,
     makeQrDataUrl,
     downloadIdCardPdf,
+    downloadAllIdCardsPdf,
     exportHistoryExcel,
     exportHistoryPdf,
   };

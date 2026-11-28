@@ -1,7 +1,7 @@
 window.SmartStorage = (function () {
-  const DB_NAME = 'SmartMartSimpleDB_v1';
+  const DB_NAME = 'SmartMartSimpleDB_v2';
   const DB_VERSION = 1;
-  const FALLBACK_KEY = 'smartmart_simple_fallback_v1';
+  const FALLBACK_KEY = 'smartmart_simple_fallback_v2';
 
   let idb = null;
   let state = null;
@@ -31,6 +31,24 @@ window.SmartStorage = (function () {
     return `smh:${(h2 >>> 0).toString(16)}:${(h1 >>> 0).toString(16)}`;
   }
 
+  function defaultStaff8() {
+    const list = [];
+    for (let i = 1; i <= 8; i++) {
+      list.push({
+        id: i,
+        emp_id: `SM00${i}`,
+        full_name: `Staff ${i}`,
+        mobile: '',
+        designation: 'Supermarket Staff',
+        duty_start: '09:00',
+        duty_end: '21:00',
+        photo_data: '',
+        is_active: true,
+      });
+    }
+    return list;
+  }
+
   function defaultData() {
     return {
       owner: {
@@ -43,11 +61,11 @@ window.SmartStorage = (function () {
         min_scan_interval_seconds: 60,
         backup_retention_days: 100,
       },
-      staff: [],
+      staff: defaultStaff8(),
       attendance_logs: [],
       daily_attendance: [],
       auto_backups: [],
-      nextIds: { staff: 1, logs: 1, daily: 1 },
+      nextIds: { staff: 9, logs: 1, daily: 1 },
     };
   }
 
@@ -135,7 +153,7 @@ window.SmartStorage = (function () {
     if (idb) await writeToIdb(idb, state);
     try {
       localStorage.setItem(FALLBACK_KEY, JSON.stringify(state));
-    } catch {}
+    } catch { }
   }
 
   async function ensureDailyBackupSnapshot(force = false) {

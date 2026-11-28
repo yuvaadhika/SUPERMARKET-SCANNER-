@@ -253,11 +253,11 @@
     }
   });
 
-  // Camera toggle on scanner
+  // Camera auto-start & toggle on scanner
   async function stopCamera() {
     cameraActive = false;
     document.getElementById('camPanel').classList.add('hidden');
-    document.getElementById('toggleCamBtn').textContent = '📷 Use Camera';
+    document.getElementById('toggleCamBtn').textContent = '📷 Open Camera';
     if (cameraInstance) {
       try {
         await cameraInstance.stop();
@@ -267,15 +267,12 @@
     }
   }
 
-  document.getElementById('toggleCamBtn').addEventListener('click', async () => {
-    if (cameraActive) {
-      await stopCamera();
-      qrInput.focus();
-      return;
-    }
+  async function startCamera() {
+    if (cameraActive) return;
     cameraActive = true;
     document.getElementById('camPanel').classList.remove('hidden');
-    document.getElementById('toggleCamBtn').textContent = '✕ Close Camera';
+    document.getElementById('toggleCamBtn').textContent = '✕ Hide Camera';
+    document.getElementById('camHint').textContent = 'Point camera at Staff QR ID card...';
     try {
       cameraInstance = new window.Html5Qrcode('qrReader');
       let lastCode = '';
@@ -293,7 +290,17 @@
         () => {}
       );
     } catch (err) {
-      document.getElementById('camHint').innerHTML = `<span style="color:#b91c1c;">Camera unavailable (${esc(err?.message || err)}). Supermarket USB 2D scanner works directly in the input box!</span>`;
+      cameraActive = false;
+      document.getElementById('camHint').innerHTML = `<span style="color:#b91c1c;">Camera not ready (${esc(err?.message || err)}). You can use the Supermarket 2D Barcode/QR Scanner box below anytime.</span>`;
+    }
+  }
+
+  document.getElementById('toggleCamBtn').addEventListener('click', async () => {
+    if (cameraActive) {
+      await stopCamera();
+      qrInput.focus();
+    } else {
+      await startCamera();
     }
   });
 
@@ -309,7 +316,7 @@
       <form id="ownerLoginForm">
         <div class="form-group">
           <label>Username</label>
-          <input id="olUser" required autocomplete="username" placeholder="admin" />
+          <input id="olUser" required autocomplete="username" placeholder="owner" />
         </div>
         <div class="form-group">
           <label>Password</label>
@@ -353,6 +360,7 @@
     document.getElementById('scannerSection').classList.remove('hidden');
     document.getElementById('headerSub').textContent = 'Staff QR IN / OUT Scanner';
     renderTodayScannerTable();
+    startCamera();
     qrInput.focus();
   }
 
@@ -489,6 +497,7 @@
         <div class="card-header">
           <h3>Staff &amp; QR ID Cards (${list.length})</h3>
           <div class="btn-row">
+            <button id="dlAllPdfBtn" class="btn btn-success btn-sm">⬇️ Download All QR Cards (PDF)</button>
             <button id="printAllBtn" class="btn btn-outline btn-sm">🖨️ Print All QR Cards</button>
             <button id="addStaffBtn" class="btn btn-primary btn-sm">+ Add Staff</button>
           </div>
@@ -503,6 +512,7 @@
     `;
 
     document.getElementById('addStaffBtn').addEventListener('click', () => openStaffModal(null));
+    document.getElementById('dlAllPdfBtn').addEventListener('click', () => Logic.downloadAllIdCardsPdf(list.filter((s) => s.is_active), Storage.getState().settings.supermarket_name));
     document.getElementById('printAllBtn').addEventListener('click', () => printCards(list.filter((s) => s.is_active)));
     document.querySelectorAll('[data-edit]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -715,6 +725,7 @@
     await Storage.init();
     document.getElementById('shopTitle').textContent = Storage.getState().settings.supermarket_name || 'SmartMart Supermarket';
     renderTodayScannerTable();
+    startCamera();
     qrInput.focus();
   })();
 })();

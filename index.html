@@ -44,8 +44,13 @@
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span id="liveClock" class="clock-pill">--:--:--</span>
-            <button type="button" id="toggleCamBtn" class="btn btn-secondary btn-sm">📷 Use Camera</button>
+            <button type="button" id="toggleCamBtn" class="btn btn-secondary btn-sm">✕ Hide Camera</button>
           </div>
+        </div>
+
+        <div id="camPanel" style="margin-bottom:14px;">
+          <div id="qrReader" style="max-width:380px; margin:0 auto; border-radius:12px; overflow:hidden;"></div>
+          <p id="camHint" style="text-align:center; font-size:0.82rem; color:#64748b; margin-top:6px;">Starting camera to scan Staff QR code...</p>
         </div>
 
         <form id="scanForm" class="scan-box-wrap">
@@ -55,15 +60,10 @@
             type="text"
             autofocus
             autocomplete="off"
-            placeholder="Scan Staff QR ID Card (or enter Staff ID like SM001 + Enter)"
+            placeholder="Supermarket 2D Barcode/QR Scanner (or Staff ID e.g. SM001 + Enter)"
           />
           <button type="submit" class="btn btn-primary" style="min-width:130px; font-size:1rem;">Scan IN / OUT</button>
         </form>
-
-        <div id="camPanel" class="hidden" style="margin-top:14px;">
-          <div id="qrReader" style="max-width:380px; margin:0 auto; border-radius:12px; overflow:hidden;"></div>
-          <p id="camHint" style="text-align:center; font-size:0.82rem; color:#64748b; margin-top:6px;">Point camera at staff QR ID card.</p>
-        </div>
 
         <!-- Scan Confirmation Display: Name, ID, Real IN, Current IN, Real OUT, Current OUT -->
         <div id="scanResultBox" class="scan-result-card hidden"></div>
