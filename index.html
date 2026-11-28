@@ -73,32 +73,8 @@
           <button type="submit" class="btn btn-primary" style="min-width:130px; font-size:1rem;">Scan IN / OUT</button>
         </form>
 
-        <!-- Scan Confirmation Display: Name, ID, Real IN, Current IN, Real OUT, Current OUT -->
+        <!-- Scan Confirmation Display (auto-hides after 8s so others cannot view previous staff timings) -->
         <div id="scanResultBox" class="scan-result-card hidden"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h3>Today's Staff IN / OUT Timings</h3>
-          <span id="todayDateLabel" class="badge badge-green"></span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Staff Name</th>
-                <th>Staff ID</th>
-                <th>Real IN</th>
-                <th>Current IN</th>
-                <th>Real OUT</th>
-                <th>Current OUT</th>
-                <th>All Today Scans</th>
-                <th>Status (IN &amp; OUT Diff HH:MM:SS)</th>
-              </tr>
-            </thead>
-            <tbody id="todayScanTable"></tbody>
-          </table>
-        </div>
       </div>
     </section>
 

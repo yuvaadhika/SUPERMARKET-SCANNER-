@@ -125,8 +125,7 @@
 
   // ============ CLOCK & SCANNER SCREEN ============
   function updateClock() {
-    document.getElementById('liveClock').textContent = new Date().toLocaleTimeString('en-IN', { hour12: true });
-    document.getElementById('todayDateLabel').textContent = Logic.getLocalDate();
+    document.getElementById('liveClock').textContent = `${Logic.getLocalDate()} · ${new Date().toLocaleTimeString('en-IN', { hour12: true })}`;
   }
   updateClock();
   setInterval(updateClock, 1000);
@@ -150,37 +149,10 @@
     return `<div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">${inBadge}${outBadge}</div>`;
   }
 
-  function renderTodayScannerTable() {
-    const rows = Logic.getTodayScannerRows();
-    const tbody = document.getElementById('todayScanTable');
-    if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;">No QR scans today yet. Scan a Staff QR ID card above.</td></tr>';
-      return;
-    }
-    tbody.innerHTML = rows
-      .map((r) => {
-        const curOut = r.current_out === 'Working...' || r.current_out === '-'
-          ? `<span class="badge badge-teal">${esc(r.current_out)}</span>`
-          : `<strong>${esc(Logic.formatDisplayTime(r.current_out))}</strong>`;
-        return `
-          <tr>
-            <td><strong>${esc(r.full_name)}</strong></td>
-            <td><code>${esc(r.emp_id)}</code></td>
-            <td>${esc(Logic.formatDisplayTime(r.real_in))}</td>
-            <td><strong>${esc(Logic.formatDisplayTime(r.current_in))}</strong></td>
-            <td>${esc(Logic.formatDisplayTime(r.real_out))}</td>
-            <td>${curOut}</td>
-            <td>${renderScanLines(r.scan_timeline)}</td>
-            <td>${renderStatusBadges(r)}</td>
-          </tr>
-        `;
-      })
-      .join('');
-  }
-
   const qrInput = document.getElementById('qrInput');
   const scanResultBox = document.getElementById('scanResultBox');
   let scanBusy = false;
+  let resultHideTimer = null;
 
   async function handleQrScan(rawCode, source = 'QR_SCAN') {
     if (scanBusy || !String(rawCode || '').trim()) return;
@@ -192,6 +164,11 @@
         scanResultBox.className = 'scan-result-card err';
         scanResultBox.innerHTML = `<strong>${esc(res.message)}</strong>`;
         scanResultBox.classList.remove('hidden');
+        clearTimeout(resultHideTimer);
+        resultHideTimer = setTimeout(() => {
+          scanResultBox.classList.add('hidden');
+          scanResultBox.innerHTML = '';
+        }, 5000);
         return;
       }
 
@@ -240,7 +217,11 @@
         </div>
       `;
       scanResultBox.classList.remove('hidden');
-      renderTodayScannerTable();
+      clearTimeout(resultHideTimer);
+      resultHideTimer = setTimeout(() => {
+        scanResultBox.classList.add('hidden');
+        scanResultBox.innerHTML = '';
+      }, 8000);
     } finally {
       scanBusy = false;
       qrInput.value = '';
@@ -445,7 +426,8 @@
     document.getElementById('ownerSection').classList.add('hidden');
     document.getElementById('scannerSection').classList.remove('hidden');
     document.getElementById('headerSub').textContent = 'Staff QR IN / OUT Scanner';
-    renderTodayScannerTable();
+    scanResultBox.classList.add('hidden');
+    scanResultBox.innerHTML = '';
     startCamera();
     qrInput.focus();
   }
@@ -810,7 +792,6 @@
   (async function boot() {
     await Storage.init();
     document.getElementById('shopTitle').textContent = Storage.getState().settings.supermarket_name || 'SmartMart Supermarket';
-    renderTodayScannerTable();
     startCamera();
     qrInput.focus();
   })();
