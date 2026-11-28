@@ -173,47 +173,21 @@
       }
 
       playTone(res.scan_type === 'IN' ? 'in' : 'out');
-      const isLate = res.in_status_text && res.in_status_text.includes('LATE');
       const st = res.staff;
-      const curOutDisp = res.current_out_time ? Logic.formatDisplayTime(res.current_out_time) : 'Working Now';
+      const isIn = res.scan_type === 'IN';
+      const scanTimeDisp = Logic.formatDisplayTime(res.scan_time);
+      const greetingMsg = isIn ? `Welcome, ${st.full_name}!` : `Thank You, ${st.full_name}!`;
 
-      scanResultBox.className = `scan-result-card ${isLate ? 'late' : 'ok'}`;
+      scanResultBox.className = 'scan-result-card ok';
       scanResultBox.innerHTML = `
-        <div class="scan-person-head">
-          <div style="display:flex; align-items:center; gap:12px;">
-            ${st.photo_data ? `<img class="avatar" src="${st.photo_data}" alt="${esc(st.full_name)}" />` : `<div class="avatar">${esc(st.full_name.slice(0, 2).toUpperCase())}</div>`}
-            <div>
-              <div style="font-size:1.2rem; font-weight:800;">${esc(st.full_name)}</div>
-              <div style="font-size:0.86rem; color:#475569;">Staff ID: <strong>${esc(st.emp_id)}</strong> · ${esc(st.designation)}</div>
-            </div>
+        <div style="text-align:center; padding:8px 4px;">
+          <div style="font-size:1.45rem; font-weight:900; color:#064e3b;">${esc(st.full_name)}</div>
+          <div style="font-size:1.05rem; font-weight:800; color:#047857; margin-top:4px;">Staff ID: ${esc(st.emp_id)}</div>
+          <div style="margin:14px auto; display:inline-block; background:#ffffff; border:2px solid #10b981; border-radius:12px; padding:10px 22px;">
+            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">${isIn ? 'Current IN Time' : 'Current OUT Time'}</div>
+            <div style="font-size:1.6rem; font-weight:900; color:#0f172a; letter-spacing:0.02em;">${esc(scanTimeDisp)}</div>
           </div>
-          <div class="btn-row">
-            <span class="badge ${res.scan_type === 'IN' ? 'badge-green' : 'badge-teal'}" style="font-size:0.86rem; padding:6px 12px;">SCAN #${res.scan_number}: ${esc(res.scan_type)}</span>
-            <span class="badge ${isLate ? 'badge-amber' : 'badge-green'}">${esc(res.in_status_text)}</span>
-            <span class="badge ${res.out_status_text.includes('EARLY') ? 'badge-amber' : 'badge-teal'}">${esc(res.out_status_text)}</span>
-          </div>
-        </div>
-        <div class="time-grid">
-          <div class="time-box">
-            <small>Real Work Time (IN)</small>
-            <strong>${esc(Logic.formatDisplayTime(res.real_work_time))}</strong>
-          </div>
-          <div class="time-box">
-            <small>Current IN Time</small>
-            <strong>${esc(Logic.formatDisplayTime(res.current_in_time))}</strong>
-          </div>
-          <div class="time-box">
-            <small>Real Out Going Time</small>
-            <strong>${esc(Logic.formatDisplayTime(res.real_out_time))}</strong>
-          </div>
-          <div class="time-box">
-            <small>Current OUT Time</small>
-            <strong>${esc(curOutDisp)}</strong>
-          </div>
-        </div>
-        <div class="scan-card-lines">
-          <div class="scan-card-lines-title">Today's Scan Sequence (1 by 1)</div>
-          ${renderScanLines(res.scan_timeline)}
+          <div style="font-size:1.35rem; font-weight:800; color:#065f46; margin-top:4px;">${esc(greetingMsg)}</div>
         </div>
       `;
       scanResultBox.classList.remove('hidden');
@@ -221,7 +195,7 @@
       resultHideTimer = setTimeout(() => {
         scanResultBox.classList.add('hidden');
         scanResultBox.innerHTML = '';
-      }, 8000);
+      }, 10000);
     } finally {
       scanBusy = false;
       qrInput.value = '';
