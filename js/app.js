@@ -225,7 +225,9 @@
     } finally {
       scanBusy = false;
       qrInput.value = '';
-      if (!cameraActive && !ownerUnlocked) qrInput.focus();
+      if (!ownerUnlocked && document.getElementById('modalBackdrop').classList.contains('hidden')) {
+        qrInput.focus();
+      }
     }
   }
 
@@ -245,15 +247,19 @@
   document.addEventListener('keydown', (e) => {
     const ownerVisible = !document.getElementById('ownerSection').classList.contains('hidden');
     const modalVisible = !document.getElementById('modalBackdrop').classList.contains('hidden');
-    if (ownerVisible || modalVisible || cameraActive) return;
-    if (document.activeElement === qrInput) return;
+    if (ownerVisible || modalVisible) return;
+    const tag = document.activeElement ? document.activeElement.tagName : '';
+    if (document.activeElement === qrInput || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key.length === 1 || e.key === 'Enter') {
       qrInput.focus();
     }
   });
 
-  // Camera auto-start & toggle on scanner
+  // Camera auto-start, full-frame QR decoding & camera switcher
+  let lastCamDecoded = '';
+  let lastCamTime = 0;
+
   async function stopCamera() {
     cameraActive = false;
     document.getElementById('camPanel').classList.add('hidden');
@@ -267,33 +273,94 @@
     }
   }
 
-  async function startCamera() {
-    if (cameraActive) return;
+  async function startCamera(preferredDeviceId = null) {
+    if (cameraInstance) {
+      try {
+        await cameraInstance.stop();
+        cameraInstance.clear();
+      } catch {}
+      cameraInstance = null;
+    }
     cameraActive = true;
     document.getElementById('camPanel').classList.remove('hidden');
     document.getElementById('toggleCamBtn').textContent = '✕ Hide Camera';
-    document.getElementById('camHint').textContent = 'Point camera at Staff QR ID card...';
+    document.getElementById('camHint').textContent = 'Hold QR code steady in front of camera...';
+
+    const camSelect = document.getElementById('camSelect');
+    const onDecoded = (decoded) => {
+      const now = Date.now();
+      if (decoded === lastCamDecoded && now - lastCamTime < 3500) return;
+      lastCamDecoded = decoded;
+      lastCamTime = now;
+      handleQrScan(decoded, 'CAMERA_QR');
+    };
+
     try {
-      cameraInstance = new window.Html5Qrcode('qrReader');
-      let lastCode = '';
-      let lastTime = 0;
-      await cameraInstance.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (decoded) => {
-          const now = Date.now();
-          if (decoded === lastCode && now - lastTime < 3500) return;
-          lastCode = decoded;
-          lastTime = now;
-          handleQrScan(decoded, 'CAMERA_QR');
-        },
-        () => {}
-      );
+      cameraInstance = new window.Html5Qrcode('qrReader', {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false,
+      });
+
+      let cameraConfig = { facingMode: 'environment' };
+      try {
+        const devices = await window.Html5Qrcode.getCameras();
+        if (devices && devices.length > 0) {
+          camSelect.innerHTML = devices
+            .map((d, idx) => `<option value="${esc(d.id)}">${esc(d.label || `Camera ${idx + 1}`)}</option>`)
+            .join('');
+          camSelect.classList.toggle('hidden', devices.length <= 1);
+
+          if (preferredDeviceId) {
+            camSelect.value = preferredDeviceId;
+            cameraConfig = preferredDeviceId;
+          } else {
+            const backCam = devices.find((d) => /back|rear|environment/i.test(d.label || ''));
+            const chosen = backCam || devices[0];
+            camSelect.value = chosen.id;
+            cameraConfig = chosen.id;
+          }
+        }
+      } catch {
+        // fallback to facingMode environment
+      }
+
+      const scanOpts = {
+        fps: 15,
+        disableFlip: false, // decode both normal and mirrored laptop webcams
+      };
+
+      try {
+        await cameraInstance.start(cameraConfig, scanOpts, onDecoded, () => {});
+      } catch {
+        // Fallback if specific camera id or environment constraint fails
+        await cameraInstance.start({ facingMode: 'user' }, scanOpts, onDecoded, () => {});
+      }
     } catch (err) {
       cameraActive = false;
-      document.getElementById('camHint').innerHTML = `<span style="color:#b91c1c;">Camera not ready (${esc(err?.message || err)}). You can use the Supermarket 2D Barcode/QR Scanner box below anytime.</span>`;
+      document.getElementById('camHint').innerHTML = `<span style="color:#b91c1c;">Camera unavailable (${esc(err?.message || err)}). Use <strong>🖼️ Scan QR Image</strong> above or the Supermarket 2D Scanner box below.</span>`;
     }
   }
+
+  document.getElementById('camSelect').addEventListener('change', (e) => {
+    if (e.target.value) startCamera(e.target.value);
+  });
+
+  document.getElementById('scanImageFile').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const tempScanner = new window.Html5Qrcode('qrFileScratch', {
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false,
+      });
+      const decoded = await tempScanner.scanFile(file, false);
+      handleQrScan(decoded, 'IMAGE_QR');
+    } catch {
+      showToast('Could not detect a QR code in that image.', 'err');
+    } finally {
+      e.target.value = '';
+    }
+  });
 
   document.getElementById('toggleCamBtn').addEventListener('click', async () => {
     if (cameraActive) {
