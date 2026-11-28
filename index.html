@@ -4,159 +4,116 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1d4ed8" />
-  <title>SmartMart QR Attendance &amp; 3-Month Backup App</title>
+  <title>SmartMart QR Attendance Scanner</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <!-- ============ LOGIN & COUNTER ENTRY SCREEN ============ -->
-  <section id="loginView" class="login-shell">
-    <div class="login-card">
-      <div class="login-brand">
-        <div class="login-brand-left">
-          <img src="./icons/icon.svg" alt="SmartMart Logo" />
-          <div>
-            <h1 id="loginShopName">SmartMart Supermarket</h1>
-            <p id="loginShopSub">QR Staff Attendance &amp; 3-Month Backup</p>
-          </div>
-        </div>
-        <button type="button" class="btn-download-app js-download-app" title="Download &amp; Install App for Offline Use">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>App</span>
-        </button>
-      </div>
-
-      <form id="loginForm">
-        <div class="form-group">
-          <label for="loginUsername">Owner Username</label>
-          <input id="loginUsername" type="text" required autocomplete="username" placeholder="owner" />
-        </div>
-        <div class="form-group">
-          <label for="loginPassword">Password</label>
-          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter password" />
-        </div>
-        <p id="loginError" class="badge badge-red hidden" style="margin-bottom:12px; width:100%; justify-content:center;"></p>
-        <button type="submit" class="btn btn-primary" style="width:100%;">Sign In as Owner</button>
-      </form>
-
-      <div class="btn-row" style="margin-top:12px;">
-        <button type="button" id="openKioskFromLogin" class="btn btn-secondary" style="width:100%;">
-          📷 Open Counter QR Scanner (No Salary / Kiosk Mode)
-        </button>
-      </div>
-
-      <div class="login-hint">
-        <strong>Works Straight from <code>index.html</code> &amp; Offline:</strong><br />
-        Default Owner Login: <code>owner</code> / <code>admin123</code><br />
-        <small>All staff IN/OUT logs &amp; 3-month daily backups save directly in this browser/app offline.</small>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ STANDALONE COUNTER QR SCANNER KIOSK ============ -->
-  <section id="kioskView" class="kiosk-shell hidden">
-    <div class="kiosk-container">
-      <header class="kiosk-topbar">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <img src="./icons/icon.svg" alt="Logo" style="width:44px; height:44px; border-radius:10px; background:#fff; padding:3px;" />
-          <div>
-            <h1 id="kioskShopTitle" style="font-size:1.28rem;">SmartMart Supermarket</h1>
-            <p style="font-size:0.84rem; color:#dbeafe;">Staff QR IN / OUT Attendance Scanner (Offline Ready)</p>
-          </div>
-        </div>
-        <div class="btn-row">
-          <button type="button" class="btn-download-app js-download-app" title="Download &amp; Install Offline App">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download App</span>
-          </button>
-          <button type="button" id="kioskBackBtn" class="btn btn-outline btn-sm">← Owner Login</button>
-        </div>
-      </header>
-      <div id="kioskScannerMount"></div>
-    </div>
-  </section>
-
-  <!-- ============ OWNER APP SHELL ============ -->
-  <div id="appShell" class="app-shell hidden">
-    <aside class="sidebar">
-      <div class="brand-box">
+  <!-- ============ CLEAN TOP HEADER ============ -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-left">
         <img src="./icons/icon.svg" alt="Logo" />
         <div>
-          <h2 id="brandTitle">SmartMart</h2>
-          <span>Offline QR Attendance</span>
+          <h1 id="shopTitle">SmartMart Supermarket</h1>
+          <p id="headerSub">Staff QR IN / OUT Scanner</p>
         </div>
       </div>
 
-      <nav class="nav-list">
-        <button class="nav-btn active" data-tab="dashboard">📊 Dashboard</button>
-        <button class="nav-btn" data-tab="scanner">📷 QR Scanner (IN/OUT)</button>
-        <button class="nav-btn" data-tab="staff">👥 Staff &amp; QR IDs</button>
-        <button class="nav-btn" data-tab="attendance">🕒 3-Month History</button>
-        <button class="nav-btn" data-tab="reports">📑 Reports (Excel/PDF)</button>
-        <button class="nav-btn" data-tab="settings">💾 Backups &amp; Setup</button>
-      </nav>
-
-      <div class="sidebar-footer">
-        <button type="button" class="btn-download-app js-download-app" style="width:100%; justify-content:center;">
+      <div class="header-actions">
+        <button type="button" id="downloadAppBtn" class="btn-download-app" title="Download &amp; Install Offline App">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Download Offline App</span>
+          <span>Download App</span>
         </button>
-        <button type="button" id="logoutBtn" class="btn btn-danger btn-sm" style="width:100%;">🔒 Logout</button>
+        <button type="button" id="ownerToggleBtn" class="btn btn-white btn-sm">🔐 Owner</button>
+        <button type="button" id="ownerLogoutBtn" class="btn btn-danger btn-sm hidden">Logout</button>
       </div>
-    </aside>
-
-    <div class="main-area">
-      <header class="topbar">
-        <div class="topbar-title">
-          <h1 id="pageTitle">Real-Time Attendance Dashboard</h1>
-          <p id="pageSubtitle">Staff IN/OUT timings, punctuality, and 3-month records</p>
-        </div>
-        <div class="topbar-actions">
-          <span class="offline-pill"><span class="offline-dot"></span> Offline Storage Ready</span>
-          <button type="button" class="btn-download-app js-download-app" title="Install / Download App for Offline Use">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download App</span>
-          </button>
-          <button type="button" id="mobileLogoutBtn" class="btn btn-outline btn-sm">Logout</button>
-        </div>
-      </header>
-
-      <main class="content">
-        <div id="defaultPassBanner" class="alert-banner hidden">
-          <span>⚠️ Using default owner password (<code>admin123</code>). Change it anytime in Backups &amp; Setup.</span>
-          <button class="btn btn-sm btn-primary" onclick="window.switchTab('settings')">Change Password</button>
-        </div>
-
-        <section id="tab-dashboard" class="tab-panel"></section>
-        <section id="tab-scanner" class="tab-panel hidden"></section>
-        <section id="tab-staff" class="tab-panel hidden"></section>
-        <section id="tab-attendance" class="tab-panel hidden"></section>
-        <section id="tab-reports" class="tab-panel hidden"></section>
-        <section id="tab-settings" class="tab-panel hidden"></section>
-      </main>
     </div>
+  </header>
 
-    <nav class="mobile-nav">
-      <button class="active" data-tab="dashboard"><span>📊</span>Home</button>
-      <button data-tab="scanner"><span>📷</span>Scan</button>
-      <button data-tab="staff"><span>👥</span>Staff</button>
-      <button data-tab="attendance"><span>🕒</span>3M Logs</button>
-      <button data-tab="reports"><span>📑</span>Reports</button>
-      <button data-tab="settings"><span>💾</span>Backup</button>
-    </nav>
-  </div>
+  <main class="container">
+    <!-- ============ 1. SIMPLE QR SCANNER VIEW (DEFAULT) ============ -->
+    <section id="scannerSection">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Scan Staff QR Code</h2>
+            <small style="color:#64748b;">Works with Supermarket 2D Barcode/QR Scanner &amp; Mobile Camera</small>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="liveClock" class="clock-pill">--:--:--</span>
+            <button type="button" id="toggleCamBtn" class="btn btn-secondary btn-sm">📷 Use Camera</button>
+          </div>
+        </div>
 
-  <!-- Printable ID Cards Container -->
+        <form id="scanForm" class="scan-box-wrap">
+          <input
+            id="qrInput"
+            class="scan-input"
+            type="text"
+            autofocus
+            autocomplete="off"
+            placeholder="Scan Staff QR ID Card (or enter Staff ID like SM001 + Enter)"
+          />
+          <button type="submit" class="btn btn-primary" style="min-width:130px; font-size:1rem;">Scan IN / OUT</button>
+        </form>
+
+        <div id="camPanel" class="hidden" style="margin-top:14px;">
+          <div id="qrReader" style="max-width:380px; margin:0 auto; border-radius:12px; overflow:hidden;"></div>
+          <p id="camHint" style="text-align:center; font-size:0.82rem; color:#64748b; margin-top:6px;">Point camera at staff QR ID card.</p>
+        </div>
+
+        <!-- Scan Confirmation Display: Name, ID, Real IN, Current IN, Real OUT, Current OUT -->
+        <div id="scanResultBox" class="scan-result-card hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Today's Staff IN / OUT Timings</h3>
+          <span id="todayDateLabel" class="badge badge-blue"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Staff Name</th>
+                <th>Staff ID</th>
+                <th>Real Work Time</th>
+                <th>Current IN Time</th>
+                <th>Real Out Going</th>
+                <th>Current OUT Time</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="todayScanTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2. OWNER SECTION (ONLY ADMIN CAN VIEW) ============ -->
+    <section id="ownerSection" class="hidden">
+      <div class="owner-tabs">
+        <button type="button" class="owner-tab-btn active" data-otab="history">🕒 3-Month History</button>
+        <button type="button" class="owner-tab-btn" data-otab="staff">👥 Staff &amp; QR IDs</button>
+        <button type="button" class="owner-tab-btn" data-otab="backup">💾 Backup &amp; Settings</button>
+        <button type="button" id="backToScannerBtn" class="btn btn-outline btn-sm" style="margin-left:auto;">← Back to QR Scanner</button>
+      </div>
+
+      <div id="ownerTabContent"></div>
+    </section>
+  </main>
+
   <div id="printSheet"></div>
 
-  <!-- Reusable Modal -->
+  <!-- Modal -->
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="modalTitle">Modal</h3>
-        <button id="modalCloseBtn" class="btn btn-outline btn-sm">✕ Close</button>
+        <button id="modalCloseBtn" class="btn btn-outline btn-sm">✕</button>
       </div>
       <div id="modalBody"></div>
     </div>
@@ -164,7 +121,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <!-- Bundled Offline Libraries (Work on file:// and https:// without internet) -->
+  <!-- Bundled Offline Libraries -->
   <script src="./vendor/qrcode.min.js"></script>
   <script src="./vendor/html5-qrcode.min.js"></script>
   <script src="./vendor/jspdf.umd.min.js"></script>
