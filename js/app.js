@@ -131,18 +131,24 @@
   updateClock();
   setInterval(updateClock, 1000);
 
+  function renderStatusBadges(r) {
+    const inBadge = `<span class="badge ${r.is_late ? 'badge-amber' : 'badge-green'}">${esc(r.in_status_text)}</span>`;
+    let outCls = 'badge-blue';
+    if (r.out_status_text.includes('EARLY')) outCls = 'badge-amber';
+    else if (r.out_status_text.includes('ON TIME')) outCls = 'badge-green';
+    const outBadge = `<span class="badge ${outCls}">${esc(r.out_status_text)}</span>`;
+    return `<div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">${inBadge}${outBadge}</div>`;
+  }
+
   function renderTodayScannerTable() {
     const rows = Logic.getTodayScannerRows();
     const tbody = document.getElementById('todayScanTable');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;">No QR scans today yet. Scan a Staff QR ID card above.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;">No QR scans today yet. Scan a Staff QR ID card above.</td></tr>';
       return;
     }
     tbody.innerHTML = rows
       .map((r) => {
-        const badge = r.late_minutes > 0
-          ? `<span class="badge badge-amber">LATE (${r.late_minutes}m)</span>`
-          : '<span class="badge badge-green">ON TIME</span>';
         const curOut = r.current_out === 'Working...' || r.current_out === '-'
           ? `<span class="badge badge-blue">${esc(r.current_out)}</span>`
           : `<strong>${esc(Logic.formatDisplayTime(r.current_out))}</strong>`;
@@ -154,7 +160,8 @@
             <td><strong>${esc(Logic.formatDisplayTime(r.current_in))}</strong></td>
             <td>${esc(Logic.formatDisplayTime(r.real_out))}</td>
             <td>${curOut}</td>
-            <td>${badge}</td>
+            <td><small style="color:#334155;">${esc(r.all_scans)}</small></td>
+            <td>${renderStatusBadges(r)}</td>
           </tr>
         `;
       })
@@ -179,12 +186,12 @@
       }
 
       playTone(res.scan_type === 'IN' ? 'in' : 'out');
-      const isLate = res.status === 'LATE';
+      const isLate = res.in_status_text && res.in_status_text.includes('LATE');
       const st = res.staff;
       const curOutDisp = res.current_out_time ? Logic.formatDisplayTime(res.current_out_time) : 'Working Now';
-      const statusBadge = isLate
-        ? `<span class="badge badge-amber">LATE (${res.late_minutes}m)</span>`
-        : `<span class="badge badge-green">${esc(res.status)}</span>`;
+      const timelineStr = (res.scan_timeline || [])
+        .map((t) => `${t.seq}. ${t.type} ${Logic.formatDisplayTime(t.time)}`)
+        .join('  →  ');
 
       scanResultBox.className = `scan-result-card ${isLate ? 'late' : 'ok'}`;
       scanResultBox.innerHTML = `
@@ -197,8 +204,9 @@
             </div>
           </div>
           <div class="btn-row">
-            <span class="badge ${res.scan_type === 'IN' ? 'badge-green' : 'badge-blue'}" style="font-size:0.88rem; padding:6px 12px;">SCANNED ${esc(res.scan_type)}</span>
-            ${statusBadge}
+            <span class="badge ${res.scan_type === 'IN' ? 'badge-green' : 'badge-blue'}" style="font-size:0.86rem; padding:6px 12px;">SCAN #${res.scan_number}: ${esc(res.scan_type)}</span>
+            <span class="badge ${isLate ? 'badge-amber' : 'badge-green'}">${esc(res.in_status_text)}</span>
+            <span class="badge ${res.out_status_text.includes('EARLY') ? 'badge-amber' : 'badge-blue'}">${esc(res.out_status_text)}</span>
           </div>
         </div>
         <div class="time-grid">
@@ -218,6 +226,9 @@
             <small>Current OUT Time</small>
             <strong>${esc(curOutDisp)}</strong>
           </div>
+        </div>
+        <div style="margin-top:10px; background:#fff; padding:8px 12px; border-radius:8px; font-size:0.82rem; color:#334155;">
+          <strong>Today's All Scan Times:</strong> ${esc(timelineStr)}
         </div>
       `;
       scanResultBox.classList.remove('hidden');
@@ -470,9 +481,6 @@
             const curOut = r.current_out === 'Working...' || r.current_out === '-'
               ? esc(r.current_out)
               : esc(Logic.formatDisplayTime(r.current_out));
-            const stBadge = r.status.startsWith('LATE')
-              ? `<span class="badge badge-amber">${esc(r.status)}</span>`
-              : `<span class="badge badge-green">${esc(r.status)}</span>`;
             return `
               <tr>
                 <td>${esc(r.date)}</td>
@@ -482,13 +490,14 @@
                 <td><strong>${esc(Logic.formatDisplayTime(r.current_in))}</strong></td>
                 <td>${esc(Logic.formatDisplayTime(r.real_out))}</td>
                 <td><strong>${curOut}</strong></td>
+                <td><small>${esc(r.all_scans)}</small></td>
                 <td>${esc(r.worked)}</td>
-                <td>${stBadge}</td>
+                <td>${renderStatusBadges(r)}</td>
               </tr>
             `;
           })
           .join('')
-      : '<tr><td colspan="9" style="text-align:center;color:#64748b;">No attendance history found for this range.</td></tr>';
+      : '<tr><td colspan="10" style="text-align:center;color:#64748b;">No attendance history found for this range.</td></tr>';
 
     document.getElementById('ownerTabContent').innerHTML = `
       <div class="card">
@@ -511,7 +520,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Date</th><th>Staff ID</th><th>Staff Name</th><th>Real IN</th><th>Current IN</th><th>Real OUT</th><th>Current OUT</th><th>Worked</th><th>Status</th></tr>
+              <tr><th>Date</th><th>ID</th><th>Name</th><th>Real IN</th><th>Current IN</th><th>Real OUT</th><th>Current OUT</th><th>All Scan Times</th><th>Worked</th><th>Status (IN &amp; OUT Diff HH:MM:SS)</th></tr>
             </thead>
             <tbody>${tbodyHtml}</tbody>
           </table>

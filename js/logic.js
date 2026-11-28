@@ -26,15 +26,24 @@ window.SmartLogic = (function () {
     const parts = String(hhmmss).split(':');
     let h = Number(parts[0] || 0);
     const m = pad2(Number(parts[1] || 0));
+    const s = parts[2] !== undefined ? `:${pad2(Number(parts[2] || 0))}` : '';
     const ampm = h >= 12 ? 'PM' : 'AM';
     h = h % 12 || 12;
-    return `${pad2(h)}:${m} ${ampm}`;
+    return `${pad2(h)}:${m}${s} ${ampm}`;
   }
 
-  function timeStrToMinutes(hhmm) {
+  function timeStrToSeconds(hhmm) {
     if (!hhmm) return 0;
     const p = String(hhmm).trim().split(':');
-    return Number(p[0] || 0) * 60 + Number(p[1] || 0) + Number(p[2] || 0) / 60;
+    return Number(p[0] || 0) * 3600 + Number(p[1] || 0) * 60 + Number(p[2] || 0);
+  }
+
+  function formatSecondsAsHMS(totalSeconds) {
+    const abs = Math.max(0, Math.round(Math.abs(Number(totalSeconds || 0))));
+    const h = Math.floor(abs / 3600);
+    const m = Math.floor((abs % 3600) / 60);
+    const s = abs % 60;
+    return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
   }
 
   function formatMins(mins) {
@@ -44,6 +53,57 @@ window.SmartLogic = (function () {
 
   function diffSeconds(dtA, dtB) {
     return (new Date(dtB.replace(' ', 'T')).getTime() - new Date(dtA.replace(' ', 'T')).getTime()) / 1000;
+  }
+
+  function buildInOutDiffStatus(realIn, firstIn, realOut, lastOut, currentlyIn, graceMins = 10) {
+    let inStatus = 'PENDING';
+    let inDiffSec = 0;
+    let isLate = false;
+
+    if (firstIn) {
+      inDiffSec = timeStrToSeconds(firstIn) - timeStrToSeconds(realIn);
+      const hms = formatSecondsAsHMS(inDiffSec);
+      if (inDiffSec > graceMins * 60) {
+        isLate = true;
+        inStatus = `IN: LATE ${hms}`;
+      } else if (inDiffSec > 0) {
+        inStatus = `IN: ON TIME +${hms}`;
+      } else if (inDiffSec < 0) {
+        inStatus = `IN: ON TIME -${hms}`;
+      } else {
+        inStatus = `IN: ON TIME 00:00:00`;
+      }
+    }
+
+    let outStatus = currentlyIn ? 'OUT: Working...' : 'OUT: -';
+    let outDiffSec = 0;
+    let isEarlyOut = false;
+
+    if (lastOut) {
+      outDiffSec = timeStrToSeconds(lastOut) - timeStrToSeconds(realOut);
+      const outHms = formatSecondsAsHMS(outDiffSec);
+      if (outDiffSec < 0) {
+        isEarlyOut = true;
+        outStatus = `OUT: EARLY -${outHms}`;
+      } else if (outDiffSec > 0) {
+        outStatus = `OUT: ON TIME +${outHms}`;
+      } else {
+        outStatus = `OUT: ON TIME 00:00:00`;
+      }
+      if (currentlyIn) {
+        outStatus += ' (Back IN)';
+      }
+    }
+
+    return {
+      inStatus,
+      outStatus,
+      combinedStatus: `${inStatus} | ${outStatus}`,
+      inDiffSec,
+      outDiffSec,
+      isLate,
+      isEarlyOut,
+    };
   }
 
   function recomputeDailySummary(staff, workDate) {
@@ -64,8 +124,15 @@ window.SmartLogic = (function () {
     let currentlyIn = 0;
     let openInDt = null;
     let totalWorkMinutes = 0;
+    const scanTimeline = [];
 
-    for (const log of logs) {
+    for (let i = 0; i < logs.length; i++) {
+      const log = logs[i];
+      scanTimeline.push({
+        seq: i + 1,
+        type: log.scan_type,
+        time: log.scan_time,
+      });
       if (log.scan_type === 'IN') {
         if (!firstIn) firstIn = log.scan_time;
         openInDt = log.scan_datetime;
@@ -82,15 +149,16 @@ window.SmartLogic = (function () {
       }
     }
 
-    let lateMinutes = 0;
-    let punctualityStatus = 'ON TIME';
-    if (firstIn) {
-      const diff = timeStrToMinutes(firstIn) - timeStrToMinutes(staff.duty_start);
-      if (diff > graceMins) {
-        punctualityStatus = 'LATE';
-        lateMinutes = Math.max(1, Math.round(diff));
-      }
-    }
+    const diffs = buildInOutDiffStatus(
+      staff.duty_start,
+      firstIn,
+      staff.duty_end,
+      lastOut,
+      currentlyIn === 1,
+      graceMins
+    );
+
+    const lateMinutes = diffs.isLate ? Math.max(1, Math.round(diffs.inDiffSec / 60)) : 0;
 
     const record = {
       id: idx !== -1 ? state.daily_attendance[idx].id : state.nextIds.daily++,
@@ -101,9 +169,16 @@ window.SmartLogic = (function () {
       real_out_time: staff.duty_end,
       first_in: firstIn,
       last_out: lastOut,
+      scan_count: logs.length,
+      scan_timeline: scanTimeline,
       currently_in: currentlyIn,
-      punctuality_status: punctualityStatus,
+      punctuality_status: diffs.isLate ? 'LATE' : 'ON TIME',
       late_minutes: lateMinutes,
+      in_diff_hms: formatSecondsAsHMS(diffs.inDiffSec),
+      out_diff_hms: lastOut ? formatSecondsAsHMS(diffs.outDiffSec) : '',
+      in_status_text: diffs.inStatus,
+      out_status_text: diffs.outStatus,
+      combined_status: diffs.combinedStatus,
       total_work_minutes: totalWorkMinutes,
       updated_at: getLocalDateTime(),
     };
@@ -123,7 +198,7 @@ window.SmartLogic = (function () {
     if (!empCode) return { ok: false, message: 'Empty QR code scanned.' };
 
     const staff = state.staff.find((s) => s.emp_id.toUpperCase() === empCode);
-    if (!staff) return { ok: false, message: `Staff ID "${empCode}" not found. Owner must register staff first.` };
+    if (!staff) return { ok: false, message: `Staff ID "${empCode}" not found.` };
     if (!staff.is_active) return { ok: false, message: `${staff.full_name} (${staff.emp_id}) is inactive.` };
 
     const scanDate = getLocalDate(nowDate);
@@ -136,15 +211,6 @@ window.SmartLogic = (function () {
       .sort((a, b) => (a.scan_datetime === b.scan_datetime ? b.id - a.id : b.scan_datetime.localeCompare(a.scan_datetime)));
 
     const todayLogs = staffLogs.filter((l) => l.scan_date === scanDate);
-
-    // Strictly 2 scans per day: 1st = IN, 2nd = OUT, 3rd+ = Next Day only
-    if (todayLogs.length >= 2) {
-      return {
-        ok: false,
-        daily_limit: true,
-        message: `${staff.full_name} (${staff.emp_id}) already completed IN & OUT today. Next scan allowed tomorrow (Next Day)!`,
-      };
-    }
 
     if (todayLogs.length > 0 && minInterval > 0) {
       const last = todayLogs[0];
@@ -160,17 +226,24 @@ window.SmartLogic = (function () {
       }
     }
 
-    const nextType = todayLogs.length === 0 ? 'IN' : 'OUT';
+    // Unlimited N scans per day in strict alternating sequence:
+    // 1st = IN, 2nd = OUT, 3rd = IN, 4th = OUT, ...
+    const lastToday = todayLogs[0] || null;
+    const nextType = !lastToday || lastToday.scan_type === 'OUT' ? 'IN' : 'OUT';
     const graceMins = Number(state.settings.grace_period_minutes ?? 10);
 
     let status = 'ON TIME';
     let lateMinutes = 0;
 
     if (nextType === 'IN') {
-      const diff = timeStrToMinutes(scanTime) - timeStrToMinutes(staff.duty_start);
-      if (diff > graceMins) {
-        status = 'LATE';
-        lateMinutes = Math.max(1, Math.round(diff));
+      if (!lastToday) {
+        const diffSec = timeStrToSeconds(scanTime) - timeStrToSeconds(staff.duty_start);
+        if (diffSec > graceMins * 60) {
+          status = `LATE ${formatSecondsAsHMS(diffSec)}`;
+          lateMinutes = Math.max(1, Math.round(diffSec / 60));
+        }
+      } else {
+        status = 'RE-ENTRY IN';
       }
     } else {
       status = 'CHECKED OUT';
@@ -196,6 +269,7 @@ window.SmartLogic = (function () {
     return {
       ok: true,
       scan_type: nextType,
+      scan_number: summary ? summary.scan_count : 1,
       status,
       scan_date: scanDate,
       scan_time: scanTime,
@@ -212,7 +286,53 @@ window.SmartLogic = (function () {
       real_out_time: staff.duty_end,
       current_out_time: summary && summary.last_out ? summary.last_out : '',
       currently_in: summary ? summary.currently_in === 1 : nextType === 'IN',
+      in_status_text: summary ? summary.in_status_text : '',
+      out_status_text: summary ? summary.out_status_text : '',
+      combined_status: summary ? summary.combined_status : status,
+      scan_timeline: summary ? summary.scan_timeline : [],
       total_work_minutes: summary ? summary.total_work_minutes : 0,
+    };
+  }
+
+  function enrichDailyRow(d, staff) {
+    const state = window.SmartStorage.getState();
+    const graceMins = Number(state.settings.grace_period_minutes ?? 10);
+    const realIn = staff ? staff.duty_start : d.real_in_time;
+    const realOut = staff ? staff.duty_end : d.real_out_time;
+
+    const logs = state.attendance_logs
+      .filter((l) => l.staff_id === d.staff_id && l.scan_date === d.work_date)
+      .sort((a, b) => (a.scan_datetime === b.scan_datetime ? a.id - b.id : a.scan_datetime.localeCompare(b.scan_datetime)));
+
+    const timeline = logs.length
+      ? logs.map((l, idx) => `${idx + 1}. ${l.scan_type} ${formatDisplayTime(l.scan_time)}`).join(' | ')
+      : `${d.first_in ? '1. IN ' + formatDisplayTime(d.first_in) : ''}${d.last_out ? ' | 2. OUT ' + formatDisplayTime(d.last_out) : ''}`;
+
+    const diffs = buildInOutDiffStatus(
+      realIn,
+      d.first_in,
+      realOut,
+      d.last_out,
+      d.currently_in === 1,
+      graceMins
+    );
+
+    return {
+      date: d.work_date,
+      emp_id: d.emp_id,
+      full_name: staff ? staff.full_name : d.emp_id,
+      real_in: realIn,
+      current_in: d.first_in || '-',
+      real_out: realOut,
+      current_out: d.last_out || (d.currently_in ? 'Working...' : '-'),
+      all_scans: timeline,
+      scan_count: logs.length || d.scan_count || 1,
+      worked: formatMins(d.total_work_minutes),
+      in_status_text: diffs.inStatus,
+      out_status_text: diffs.outStatus,
+      combined_status: diffs.combinedStatus,
+      is_late: diffs.isLate,
+      is_early_out: diffs.isEarlyOut,
     };
   }
 
@@ -223,20 +343,7 @@ window.SmartLogic = (function () {
     return state.daily_attendance
       .filter((d) => d.work_date === today)
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-      .map((d) => {
-        const st = staffById.get(d.staff_id);
-        return {
-          emp_id: d.emp_id,
-          full_name: st ? st.full_name : d.emp_id,
-          real_in: st ? st.duty_start : d.real_in_time,
-          current_in: d.first_in,
-          real_out: st ? st.duty_end : d.real_out_time,
-          current_out: d.last_out || (d.currently_in ? 'Working...' : '-'),
-          status: d.punctuality_status,
-          late_minutes: d.late_minutes,
-          worked: formatMins(d.total_work_minutes),
-        };
-      });
+      .map((d) => enrichDailyRow(d, staffById.get(d.staff_id)));
   }
 
   function getHistoryRows(startDate, endDate, staffId = '') {
@@ -247,20 +354,7 @@ window.SmartLogic = (function () {
     return state.daily_attendance
       .filter((d) => d.work_date >= startDate && d.work_date <= endDate && (!sid || d.staff_id === sid))
       .sort((a, b) => (b.work_date === a.work_date ? a.emp_id.localeCompare(b.emp_id) : b.work_date.localeCompare(a.work_date)))
-      .map((d) => {
-        const st = staffById.get(d.staff_id);
-        return {
-          date: d.work_date,
-          emp_id: d.emp_id,
-          full_name: st ? st.full_name : d.emp_id,
-          real_in: st ? st.duty_start : d.real_in_time,
-          current_in: d.first_in || '-',
-          real_out: st ? st.duty_end : d.real_out_time,
-          current_out: d.last_out || (d.currently_in ? 'Working...' : '-'),
-          worked: formatMins(d.total_work_minutes),
-          status: d.late_minutes > 0 ? `LATE (${d.late_minutes}m)` : d.punctuality_status,
-        };
-      });
+      .map((d) => enrichDailyRow(d, staffById.get(d.staff_id)));
   }
 
   function makeQrDataUrl(empId, sizePx = 220) {
@@ -270,7 +364,7 @@ window.SmartLogic = (function () {
     qr.make();
     const count = qr.getModuleCount();
     const cell = Math.max(5, Math.floor(sizePx / (count + 6)));
-    const margin = cell * 3; // generous quiet zone for supermarket 2D barcode scanners
+    const margin = cell * 3;
     const dim = count * cell + margin * 2;
 
     const canvas = document.createElement('canvas');
@@ -381,7 +475,7 @@ window.SmartLogic = (function () {
 
   function exportHistoryExcel(rows, startDate, endDate) {
     const shop = window.SmartStorage.getState().settings.supermarket_name || 'SmartMart Supermarket';
-    const headers = ['Date', 'Staff ID', 'Staff Name', 'Real Work Time (IN)', 'Current IN Time', 'Real Out Time', 'Current OUT Time', 'Worked', 'Status'];
+    const headers = ['Date', 'Staff ID', 'Staff Name', 'Real IN', 'Current IN', 'Real OUT', 'Current OUT', 'All Scan Times', 'Worked', 'IN & OUT Status (HH:MM:SS)'];
     const aoa = [
       [`${shop} — 3-Month Staff Attendance History (${startDate} to ${endDate})`],
       headers,
@@ -393,8 +487,9 @@ window.SmartLogic = (function () {
         formatDisplayTime(r.current_in),
         formatDisplayTime(r.real_out),
         r.current_out === 'Working...' || r.current_out === '-' ? r.current_out : formatDisplayTime(r.current_out),
+        r.all_scans,
         r.worked,
-        r.status,
+        r.combined_status,
       ]),
     ];
     const ws = window.XLSX.utils.aoa_to_sheet(aoa);
@@ -414,7 +509,7 @@ window.SmartLogic = (function () {
     doc.setFontSize(13);
     doc.text(`${shop} — Attendance History (${startDate} to ${endDate})`, 44, 49);
 
-    const headers = [['Date', 'Staff ID', 'Staff Name', 'Real IN', 'Current IN', 'Real OUT', 'Current OUT', 'Worked', 'Status']];
+    const headers = [['Date', 'ID', 'Name', 'Real IN', 'Current IN', 'Real OUT', 'Current OUT', 'All Scans', 'Status (HH:MM:SS)']];
     const body = rows.map((r) => [
       r.date,
       r.emp_id,
@@ -423,15 +518,15 @@ window.SmartLogic = (function () {
       formatDisplayTime(r.current_in),
       formatDisplayTime(r.real_out),
       r.current_out === 'Working...' || r.current_out === '-' ? r.current_out : formatDisplayTime(r.current_out),
-      r.worked,
-      r.status,
+      r.all_scans,
+      r.combined_status,
     ]);
 
     doc.autoTable({
       startY: 76,
       head: headers,
       body: body.length ? body : [['No records in selected date range']],
-      styles: { fontSize: 8.5, cellPadding: 5 },
+      styles: { fontSize: 7.8, cellPadding: 4 },
       headStyles: { fillColor: [30, 64, 175], textColor: 255 },
       margin: { left: 32, right: 32 },
     });
@@ -440,9 +535,11 @@ window.SmartLogic = (function () {
 
   return {
     getLocalDate,
+    getLocalTime,
     getLocalDateTime,
     daysAgoStr,
     formatDisplayTime,
+    formatSecondsAsHMS,
     formatMins,
     processQrScan,
     getTodayScannerRows,
