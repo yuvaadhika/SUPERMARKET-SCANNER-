@@ -1,7 +1,7 @@
 window.SmartStorage = (function () {
-  const DB_NAME = 'SmartMartSimpleDB_v2';
+  const DB_NAME = 'SmartMartSimpleDB_v3';
   const DB_VERSION = 1;
-  const FALLBACK_KEY = 'smartmart_simple_fallback_v2';
+  const FALLBACK_KEY = 'smartmart_simple_fallback_v3';
 
   let idb = null;
   let state = null;
@@ -31,22 +31,42 @@ window.SmartStorage = (function () {
     return `smh:${(h2 >>> 0).toString(16)}:${(h1 >>> 0).toString(16)}`;
   }
 
-  function defaultStaff8() {
-    const list = [];
-    for (let i = 1; i <= 8; i++) {
-      list.push({
-        id: i,
-        emp_id: `SM00${i}`,
-        full_name: `Staff ${i}`,
+  function defaultStaff3() {
+    return [
+      {
+        id: 1,
+        emp_id: 'SM001',
+        full_name: 'Ammu',
         mobile: '',
-        designation: 'Supermarket Staff',
-        duty_start: '09:00',
-        duty_end: '21:00',
+        designation: 'Worker',
+        duty_start: '16:00',
+        duty_end: '22:00',
         photo_data: '',
         is_active: true,
-      });
-    }
-    return list;
+      },
+      {
+        id: 2,
+        emp_id: 'SM002',
+        full_name: 'Prasana',
+        mobile: '',
+        designation: 'Worker',
+        duty_start: '16:30',
+        duty_end: '21:30',
+        photo_data: '',
+        is_active: true,
+      },
+      {
+        id: 3,
+        emp_id: 'SM003',
+        full_name: 'Shalini',
+        mobile: '',
+        designation: 'Worker',
+        duty_start: '13:00',
+        duty_end: '19:00',
+        photo_data: '',
+        is_active: true,
+      },
+    ];
   }
 
   function defaultData() {
@@ -61,11 +81,11 @@ window.SmartStorage = (function () {
         min_scan_interval_seconds: 60,
         backup_retention_days: 100,
       },
-      staff: defaultStaff8(),
+      staff: defaultStaff3(),
       attendance_logs: [],
       daily_attendance: [],
       auto_backups: [],
-      nextIds: { staff: 9, logs: 1, daily: 1 },
+      nextIds: { staff: 4, logs: 1, daily: 1 },
     };
   }
 

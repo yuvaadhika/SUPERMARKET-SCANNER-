@@ -539,7 +539,7 @@
         <div class="form-grid">
           <div class="form-group"><label>Staff Name *</label><input id="stName" required value="${esc(staff?.full_name || '')}" placeholder="e.g. Karthik Raja" /></div>
           <div class="form-group"><label>Staff ID (Encoded in QR) *</label><input id="stId" required value="${esc(staff?.emp_id || nextId)}" style="text-transform:uppercase;" /></div>
-          <div class="form-group"><label>Mobile Number *</label><input id="stMob" required value="${esc(staff?.mobile || '')}" placeholder="9876543210" /></div>
+          <div class="form-group"><label>Mobile Number</label><input id="stMob" value="${esc(staff?.mobile || '')}" placeholder="9876543210" /></div>
           <div class="form-group"><label>Designation *</label><input id="stRole" required value="${esc(staff?.designation || '')}" placeholder="Cashier / Helper" /></div>
           <div class="form-group"><label>Real Work Time (IN) *</label><input id="stIn" type="time" required value="${esc(staff?.duty_start || '09:00')}" /></div>
           <div class="form-group"><label>Real Out Going Time (OUT) *</label><input id="stOut" type="time" required value="${esc(staff?.duty_end || '21:00')}" /></div>
